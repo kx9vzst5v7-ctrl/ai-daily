@@ -143,11 +143,13 @@ h2.lt{font-size:25px;margin:0 0 6px}.goal{color:#3f3f46;margin-bottom:20px;font-
 .log{margin:14px 0 0;padding:0;list-style:none;counter-reset:n}.log li{counter-increment:n;position:relative;padding:0 0 16px 38px}.log li::before{content:counter(n);position:absolute;left:0;top:0;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:var(--blue);color:#fff;font-size:14px;font-weight:700}.log li:not(:last-child)::after{content:"";position:absolute;left:12px;top:30px;bottom:4px;width:2px;background:var(--fill)}.log b,.log span{display:block}.log span{color:var(--mut);font-size:15px}.log code{display:block;margin-top:6px;padding:8px 12px;background:var(--soft);border-radius:8px;font:15px/1.5 inherit;font-family:inherit}
 .find{width:100%;min-height:52px;padding:0 16px;border:1px solid #cdd3df;border-radius:12px;font:inherit;font-size:17px;background:#fff;color:var(--ink)}.terms{margin:8px 0 0}.terms div{padding:14px 0;border-bottom:1px solid var(--line)}.terms dt{font-weight:700;font-size:18px}.terms dd{margin:2px 0 0;display:flex;justify-content:space-between;align-items:center;gap:14px}.terms .lk2{flex:none}
 footer .muted{margin-top:6px}.filters{gap:6px}.filters button{padding:0 12px}
+.dl{display:flex;justify-content:space-between;align-items:center}.row.start{margin-top:24px}.steps{margin-top:14px}
+.td~h2{margin:24px 0 8px}.td~.topics li{min-height:46px;padding:0}.td~.start{margin-top:18px}.td{margin-top:-10px}
 </style>
 </head>
 <body>
 <header><div class="wrap">
-<h1>AI 14일 도장판</h1>
+<h1>오늘의 AI 공부</h1>
 <button id="run-btn">용어집</button>
 </div></header>
 <main class="wrap" id="app"><p class="muted">불러오는 중</p></main>
@@ -354,7 +356,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const app=document.getElementById("app");
 const areaOf=d=>DAYS[d-1].a;
-let view="today",sel=null,run=null,labs=null,card=null,focus=false,stamped=null;
+let view="today",sel=null,run=null,labs=null,card=null,focus=false,popDay=0;
 
 // ---- 진도. 하루는 요약 읽기, 확인 문제, 직접 해보기로 되어 있고 셋을 마치면 도장을 찍는다
 const cur=()=>{for(let n=1;n<=N;n++)if(!S.done[n])return n;return N};
@@ -371,7 +373,7 @@ function questions(n){
   return t.qs;
 }
 const status=n=>{const p=DAYS[n-1],t=D(n),q=questions(n);return {r:t.read.length,R:p.c.length,q:q.filter(k=>k in t.ck).length,Q:q.length,l:p.l.filter(i=>t.lab[i]).length,L:p.l.length}};
-function finish(n){const s=status(n);if(s.r>=s.R&&s.q>=s.Q&&s.l>=s.L&&!S.done[n]){S.done[n]=today();sel=n}save()}
+function finish(n){const s=status(n);if(s.r>=s.R&&s.q>=s.Q&&s.l>=s.L&&!S.done[n]){S.done[n]=today();sel=n;popDay=n}save()}
 
 const BACK=`<svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const icon=ok=>`<svg width="20" height="20" viewBox="0 0 20 20" role="img" aria-label="${ok?"정답":"내가 고른 답"}"><path d="${ok?"M3 11l5 5L17 4":"M4 4l12 12M16 4L4 16"}" fill="none" stroke="${ok?"#fff":"#b98a97"}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -383,23 +385,28 @@ const doneHTML=(n,p,b)=>`<div class="done"><div class="num">${n}</div><p>${p}</p
 
 // ---- 첫 화면
 function stamps(){
-  const c=day(),was=stamped;stamped=new Set(Object.keys(S.done));
-  return `<div class="stamps">${DAYS.map((p,i)=>{const n=i+1,ok=!!S.done[n],x=(ok?"ok":"")+(n===c?" now":"");return `<button data-day="${n}" class="${x}${ok&&was&&!was.has(String(n))?" pop":""}" style="--r:${[-8,5,-3,9,-6,4][i%6]}deg" aria-label="${n}일차 ${esc(p.t)}${ok?", 완료":""}"${n===c?' aria-current="true"':""}>${n}</button>`}).join("")}</div>`;
+  const c=day(),pop=popDay;popDay=0;
+  return `<div class="stamps">${DAYS.map((p,i)=>{const n=i+1,ok=!!S.done[n],x=(ok?"ok":"")+(n===c?" now":"");return `<button data-day="${n}" class="${x}${n===pop?" pop":""}" style="--r:${[-8,5,-3,9,-6,4][i%6]}deg" aria-label="${n}일차 ${esc(p.t)}${ok?", 완료":""}"${n===c?' aria-current="true"':""}>${n}</button>`}).join("")}</div>`;
 }
+// 오늘 할 내용, 배울 내용, 맨 아래에 시작 버튼. 도장판은 하루를 끝내면 나온다
 function renderToday(){
-  const n=day(),p=DAYS[n-1],s=status(n),t=D(n),all=Object.keys(S.done).length;
+  const n=day(),p=DAYS[n-1],s=status(n),t=D(n),all=Object.keys(S.done).length,ok=!!S.done[n],nx=cur();
   const step=s.r<s.R?"cards":s.q<s.Q?"dayq":"dayl",began=s.r+s.q+s.l>0;
-  const need=[s.R&&`요약 ${s.R}장`,`문제 ${s.Q}개`,`직접 해보기 ${s.L}개`].filter(Boolean).join(", ");
   const li=(k,K,h)=>K?`<li class="${k>=K?"ok":""}"><div>${h}</div><small class="muted">${k}/${K}</small></li>`:"";
-  const nx=cur();
-  app.innerHTML=stamps()+(S.done[n]?`<div class="deck"><span class="d">Day ${n}</span><b>${esc(p.t)} 완료!</b><span class="muted">${all===N?"14일을 모두 마쳤어요. 정말 잘했어요.":`다음은 Day ${nx}. ${esc(DAYS[nx-1].t)}`}</span>${all===N?"":`<button class="btn pri" data-day="${nx}" data-top>Day ${nx} 열기</button>`}</div>`
-   :`<div class="deck"><span class="d">Day ${n}, ${AREA[p.a]}</span><b>${esc(p.t)}</b><span class="muted">${need}를 마치면 도장을 찍어요</span><button class="btn pri" data-go="${step}">${!began?"공부 시작":{cards:"이어서 읽기",dayq:"문제 풀기",dayl:"직접 해보기"}[step]}</button></div>`)
-  +`<ol class="steps${s.R?"":" two"}">${li(s.r,s.R,"요약 읽기")}${li(s.q,s.Q,"확인 문제")}${li(s.l,s.L,"직접 해보기")}</ol>`
-  +(p.c.length?`<h2>배울 내용</h2><ul class="topics">${p.c.map((i,j)=>`<li><button class="lk" data-card="${i}">${esc(CARDS[i].t)}</button><small class="muted">${t.read.includes(i)?"읽음":""}</small></li>`).join("")}</ul>`:"")
-  +(S.done[n]?`<div class="row">${p.c.length?`<button class="btn" data-again="q">문제 다시 풀기</button>`:""}<button class="btn" data-again="l">직접 해보기 다시</button></div>`:"")
-  +`<div class="row"><button class="btn" data-go="plan">전체 일정 보기</button></div>`
-  +(all?"":`<p class="muted" style="margin-top:16px">1~7일은 원리, 8~13일은 구성법, 14일은 종합이에요. 궁금한 날부터 눌러 시작해도 돼요.</p>`);
+  app.innerHTML=`<div class="deck td"><div class="dl"><span class="d">Day ${n}, ${AREA[p.a]}</span><button class="lk2" data-go="stamps">도장판 보기</button></div><b>${esc(p.t)}</b></div>`
+  +`<h2>오늘 할 내용</h2><ol class="steps${s.R?"":" two"}">${li(s.r,s.R,"요약 읽기")}${li(s.q,s.Q,"확인 문제")}${li(s.l,s.L,"직접 해보기")}</ol>`
+  +(p.c.length?`<h2>배울 내용</h2><ul class="topics">${p.c.map(i=>`<li><button class="lk" data-card="${i}">${esc(CARDS[i].t)}</button><small class="muted">${t.read.includes(i)?"읽음":""}</small></li>`).join("")}</ul>`:"")
+  +(ok?`<div class="row"><button class="btn" data-again="q">문제 다시 풀기</button><button class="btn" data-again="l">직접 해보기 다시</button></div>`:"")
+  +`<div class="row start">${ok?all===N?`<button class="btn pri" data-go="stamps">도장판 보기</button>`:`<button class="btn pri" data-day="${nx}" data-top>Day ${nx} 열기</button>`:`<button class="btn pri" data-go="${step}">${!began?"공부 시작":{cards:"이어서 읽기",dayq:"문제 풀기",dayl:"직접 해보기"}[step]}</button>`}</div>`;
 }
+function renderStamps(){
+  const n=day(),all=Object.keys(S.done).length,nx=cur(),ok=!!S.done[n];
+  app.innerHTML=(ok?`<div class="deck" style="margin-bottom:24px"><span class="d">Day ${n}</span><b>${esc(DAYS[n-1].t)} 완료!</b><span class="muted">${all===N?"14일을 모두 마쳤어요. 정말 잘했어요.":"도장을 찍었어요. 수고했어요."}</span></div>`:"")+stamps()
+  +`<p class="muted">날짜를 누르면 그날 내용으로 가요. 1~7일은 원리, 8~13일은 구성법, 14일은 종합이에요.</p>`
+  +`<div class="row"><button class="btn" data-go="plan">전체 일정 보기</button>${all===N?"":`<button class="btn pri" data-day="${nx}" data-top>Day ${nx} ${ok?"열기":"공부하기"}</button>`}</div>`;
+}
+// 하루를 마쳤으면 도장판으로, 남은 것이 있으면 첫 화면으로 보낸다
+const endBtn=()=>S.done[day()]?`<button class="btn pri" data-go="stamps">${popDay?"도장 찍기":"도장판 보기"}</button>`:`<button class="btn pri" data-go="today">남은 내용 보기</button>`;
 function renderPlan(){
   let a=0;
   app.innerHTML=`<p class="muted">하루를 빠뜨려도 괜찮아요. 멈춘 날부터 이어져요.</p>${DAYS.map(p=>`${p.a!==a?`${a?"</ul>":""}<h2>${AREA[a=p.a]}</h2><ul class="topics">`:""}<li><button class="lk" data-day="${p.n}" data-top>Day ${p.n}. ${esc(p.t)}</button><small class="muted">${S.done[p.n]?"완료":p.n===cur()?"지금":""}</small></li>`).join("")}</ul>`;
@@ -425,7 +432,7 @@ function renderCards(){
   }
   if(card.i>=n){
     const s=status(day());
-    app.innerHTML=head+doneHTML("다 읽었어요",s.q<s.Q?"이제 문제로 확인해 보세요.":"확인 문제도 끝났어요.",`<button class="btn" data-ci="0">처음부터 다시</button>${s.q<s.Q?`<button class="btn pri" data-go="dayq">문제 풀기</button>`:`<button class="btn pri" data-go="today">도장판 보기</button>`}`);return;
+    app.innerHTML=head+doneHTML("다 읽었어요",s.q<s.Q?"이제 문제로 확인해 보세요.":"확인 문제도 끝났어요.",`<button class="btn" data-ci="0">처음부터 다시</button>${s.q<s.Q?`<button class="btn pri" data-go="dayq">문제 풀기</button>`:endBtn()}`);return;
   }
   const last=card.i+1===n;
   app.innerHTML=head+`<div class="prog">${n<=12?`<div class="segs">${l.map((_,j)=>`<i class="${j<=card.i?"on":""}"></i>`).join("")}</div>`:`<div class="bar"><i style="width:${Math.round((card.i+1)/n*100)}%"></i></div>`}<span class="muted">${card.i+1} / ${n}</span></div>${cardHTML(l[card.i])}
@@ -465,8 +472,8 @@ function renderRun(){
   if(focus){app.innerHTML=fbar(run.i+1,n,k==="day"?"today":k==="wrong"?"wrong":"quiz")+qHTML(run.list[run.i],k);return}
   if(k==="day"){
     const t=D(day()),s=status(day());
-    app.innerHTML=doneHTML(`${run.list.filter(i=>t.ck[i]).length} / ${n}`,day()===N?"종합 점검 문제를 모두 풀었어요. 틀린 문제는 오답 노트에 있어요.":"확인 문제를 모두 풀었어요. 틀린 문제는 오답 노트에 있어요.",s.l<s.L?`<button class="btn" data-go="today">나중에 하기</button><button class="btn pri" data-go="dayl">직접 해보기</button>`:`<button class="btn pri" data-go="today">도장판 보기</button>`);
-  }else if(k==="wrong")app.innerHTML=doneHTML(S.wrong.length?`오답 ${S.wrong.length}개 남음`:"오답을 모두 풀었어요",S.wrong.length?"틀린 문제만 다시 풀어 볼까요?":"맞힌 문제는 오답 노트에서 빠졌어요.",S.wrong.length?`<button class="btn pri" data-quiz="wrong">남은 오답 풀기</button>`:`<button class="btn pri" data-go="today">도장판 보기</button>`);
+    app.innerHTML=doneHTML(`${run.list.filter(i=>t.ck[i]).length} / ${n}`,day()===N?"종합 점검 문제를 모두 풀었어요. 틀린 문제는 오답 노트에 있어요.":"확인 문제를 모두 풀었어요. 틀린 문제는 오답 노트에 있어요.",s.l<s.L?`<button class="btn" data-go="today">나중에 하기</button><button class="btn pri" data-go="dayl">직접 해보기</button>`:endBtn());
+  }else if(k==="wrong")app.innerHTML=doneHTML(S.wrong.length?`오답 ${S.wrong.length}개 남음`:"오답을 모두 풀었어요",S.wrong.length?"틀린 문제만 다시 풀어 볼까요?":"맞힌 문제는 오답 노트에서 빠졌어요.",S.wrong.length?`<button class="btn pri" data-quiz="wrong">남은 오답 풀기</button>`:endBtn());
   else app.innerHTML=doneHTML("끝까지 풀었어요",`${n}문제 중 ${run.list.filter(i=>S.qlog[i]?.ok).length}개를 맞혔어요.`,`<button class="btn pri" data-go="quiz">문제 목록으로</button>`);
 }
 function renderQuiz(){
@@ -704,7 +711,7 @@ function renderLab(){
   app.innerHTML=`<div class="fbar"><button data-go="${dm?"today":"lab"}" aria-label="나가기">${BACK}</button><span>직접 해보기</span></div><div class="tools"><span>Day ${i+1}. ${esc(DAYS[i].t)}</span><button data-lhint>힌트 보기</button></div><p class="note" id="lh" hidden style="margin-bottom:16px">${esc(x.h)}</p><h2 class="lt">${esc(x.t)}</h2><p class="goal">${esc(x.g)}</p><div id="lb"></div><div id="lw"></div>${dm&&!D(day()).lab[i]?`<div class="row" id="ls0"><button class="lk2" data-skip>건너뛰기</button></div>`:""}`;
   let won=false;
   x.make(document.getElementById("lb"),t=>{if(won)return;won=true;S.lab.done[i]=today();D(i+1).lab[i]=1;finish2(i+1);
-    document.getElementById("ls0")?.remove();const w=document.getElementById("lw");w.innerHTML=`<div class="exp" role="status"><b>성공했어요</b>${esc(t)}</div><div class="row"><button class="btn pri" data-go="${dm?"today":"lab"}">${dm?"도장판 보기":"목록으로"}</button></div>`;w.scrollIntoView({block:"nearest"})});
+    document.getElementById("ls0")?.remove();const w=document.getElementById("lw");w.innerHTML=`<div class="exp" role="status"><b>성공했어요</b>${esc(t)}</div><div class="row">${dm?endBtn():`<button class="btn pri" data-go="lab">목록으로</button>`}</div>`;w.scrollIntoView({block:"nearest"})});
 }
 // 목록에서 연 실습은 보고 있는 날을 바꾸지 않는다
 function finish2(n){const k=sel;finish(n);if(!labs.day)sel=k}
@@ -717,16 +724,16 @@ function renderTerms(){
 }
 
 // ---- 화면 전환
-const TITLE={today:"AI 14일 도장판",cards:"요약 카드",quiz:"문제 풀기",wrong:"오답 노트",plan:"14일 일정",lab:"직접 해보기",terms:"용어집"};
+const TITLE={today:"오늘의 AI 공부",stamps:"AI 14일 도장판",cards:"요약 카드",quiz:"문제 풀기",wrong:"오답 노트",plan:"14일 일정",lab:"직접 해보기",terms:"용어집"};
 function stats(){
   document.body.classList.toggle("focus",focus);document.querySelector("header").hidden=focus;document.querySelector("nav").hidden=focus;
-  document.getElementById("foot").hidden=view!=="today";document.querySelector("h1").textContent=TITLE[view];
+  document.getElementById("foot").hidden=view!=="stamps";document.querySelector("h1").textContent=TITLE[view];
   document.getElementById("sDone").textContent=Object.keys(S.done).length+"/"+N;document.getElementById("sLab").textContent=Object.keys(S.lab.done).length+"/"+LABS.length;document.getElementById("sWrong").textContent=S.wrong.length;
 }
 function render(){
   focus=false;
-  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===({plan:"today",lab:"quiz"}[view]||view)));
-  ({today:renderToday,plan:renderPlan,cards:renderCards,quiz:renderQuiz,wrong:renderWrong,lab:renderLab,terms:renderTerms})[view]();stats();
+  document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===({plan:"today",stamps:"today",lab:"quiz"}[view]||view)));
+  ({today:renderToday,stamps:renderStamps,plan:renderPlan,cards:renderCards,quiz:renderQuiz,wrong:renderWrong,lab:renderLab,terms:renderTerms})[view]();stats();
 }
 function go(v,keep){
   if(!keep){run=null;labs=null}
@@ -742,7 +749,7 @@ app.addEventListener("click",e=>{
   if(v=at("go")){go(v);return}
   if(v=at("day")){sel=+v;if(at("top")||view!=="today")go("today");else render();return}
   if(at("lhint")){document.getElementById("lh").hidden=false;e.target.closest("button").hidden=true;return}
-  if(at("skip")){const n=day();D(n).lab[labs.i]="skip";finish(n);go("today");return}
+  if(at("skip")){const n=day();D(n).lab[labs.i]="skip";finish(n);go(S.done[n]?"stamps":"today");return}
   if(v=at("lab")){openLab(+v,false);render();scrollTo(0,0);return}
   if(v=at("again")){const n=day();if(v==="q"){run={k:"again",list:questions(n),i:0};view="quiz"}else{openLab(n-1,true);view="lab"}render();scrollTo(0,0);return}
   if(v=at("card")){const l=DAYS[day()-1].c;card={m:"day",i:l.indexOf(+v)};go("cards",true);return}
